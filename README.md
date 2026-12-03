@@ -1,10 +1,10 @@
-# stockpilot-nanda 
+## stockpilot-nanda 
 
 
-# Project-Name : stockpilot 
-# Author : Nanda Kishore Ambure 
+## Project-Name : stockpilot 
+## Author : Nanda Kishore Ambure 
 
-# Tool versions :
+### Tool versions :
 
 - python : 3.15.2
 - pip : 26.2.2 
