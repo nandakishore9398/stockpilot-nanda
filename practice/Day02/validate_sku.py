@@ -19,3 +19,6 @@ def validate_sku_regex(sku):
         return True 
     else :
         return False 
+
+
+print("hello world")
