@@ -20,6 +20,3 @@ def validate_sku_regex(sku):
     else :
         return False 
 
-
-print("hello world")
-print("Nevermind")
