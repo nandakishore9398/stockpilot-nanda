@@ -1,5 +1,6 @@
 
 from fastapi import FastAPI
+from backend.app.routers import auth
 
 from backend.app.routers import product
 
@@ -8,7 +9,6 @@ app = FastAPI(
     description="Backend API for StockPilot Inventory Management System",
     version="1.0.0"
 )
-
 
 @app.get("/")
 async def intro():
@@ -22,3 +22,4 @@ async def health_check():
 
 # Register Product Router
 app.include_router(product.router)
+app.include_router(auth.router)
