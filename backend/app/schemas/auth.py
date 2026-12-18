@@ -1,6 +1,6 @@
 
 from pydantic import BaseModel, EmailStr, ConfigDict
-
+from pydantic import Field
 
 class UserRegister(BaseModel):
     name: str
@@ -25,3 +25,16 @@ class UserResponse(BaseModel):
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
+
+
+class OTPChallengeResponse(BaseModel):
+    otp_required: bool = True
+    message: str
+
+
+class OTPVerifyRequest(BaseModel):
+    email: EmailStr
+    otp: str = Field(
+        pattern=r"^[0-9]{6}$",
+        description="Six-digit login OTP"
+    )

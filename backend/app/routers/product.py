@@ -2,6 +2,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from backend.app.core.dependencies import require_roles
 from backend.app.db.dependencies import get_db
 from backend.app.schemas.product import (
     ProductCreate,
@@ -17,11 +18,12 @@ router = APIRouter(
 )
 
 
-# 1. Create Product
+# 1. Create Product — Admin only
 @router.post(
     "/",
     response_model=ProductResponse,
-    status_code=status.HTTP_201_CREATED
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_roles("admin"))]
 )
 def create_product(
     product_data: ProductCreate,
@@ -37,21 +39,25 @@ def create_product(
         ) from e
 
 
-# 2. Get All Products
+# 2. Get All Products — Admin only
 @router.get(
     "/",
     response_model=list[ProductResponse],
-    status_code=status.HTTP_200_OK
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(require_roles("admin"))]
 )
-def get_all_products(db: Session = Depends(get_db)):
+def get_all_products(
+    db: Session = Depends(get_db)
+):
     return product_service.get_all_products(db)
 
 
-# 3. Get Product By ID
+# 3. Get Product By ID — Admin only
 @router.get(
     "/{product_id}",
     response_model=ProductResponse,
-    status_code=status.HTTP_200_OK
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(require_roles("admin"))]
 )
 def get_product_by_id(
     product_id: int,
@@ -67,11 +73,12 @@ def get_product_by_id(
         ) from e
 
 
-# 4. Update Product
+# 4. Update Product — Admin only
 @router.put(
     "/{product_id}",
     response_model=ProductResponse,
-    status_code=status.HTTP_200_OK
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(require_roles("admin"))]
 )
 def update_product(
     product_id: int,
@@ -98,10 +105,11 @@ def update_product(
         ) from e
 
 
-# 5. Delete Product
+# 5. Delete Product — Admin only
 @router.delete(
     "/{product_id}",
-    status_code=status.HTTP_204_NO_CONTENT
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_roles("admin"))]
 )
 def delete_product(
     product_id: int,

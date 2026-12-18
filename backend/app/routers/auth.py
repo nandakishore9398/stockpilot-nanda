@@ -1,16 +1,21 @@
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-from backend.app.core.dependencies import get_current_user
 from fastapi.security import OAuth2PasswordRequestForm
+
+from backend.app.core.dependencies import get_current_user
 from backend.app.db.dependencies import get_db
+
 from backend.app.schemas.auth import (
     UserRegister,
-    UserLogin,
     UserResponse,
-    TokenResponse
+    OTPChallengeResponse,
+    OTPVerifyRequest,
+    TokenResponse,
 )
+
 from backend.app.services import auth as auth_service
+
 
 router = APIRouter(
     prefix="/auth",
@@ -37,8 +42,10 @@ def register(
         )
 
 
-
-@router.post("/login", response_model=TokenResponse)
+@router.post(
+    "/login",
+    response_model=OTPChallengeResponse
+)
 def login(
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db)
@@ -58,10 +65,30 @@ def login(
         )
 
 
+@router.post(
+    "/verify-otp",
+    response_model=TokenResponse
+)
+def verify_otp_endpoint(
+    otp_data: OTPVerifyRequest,
+    db: Session = Depends(get_db)
+):
+    try:
+        return auth_service.verify_login_otp(
+            db,
+            otp_data.email,
+            otp_data.otp
+        )
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=str(error)
+        )
 
 
 @router.get("/me", response_model=UserResponse)
 def get_me(
-    current_user = Depends(get_current_user)
+    current_user=Depends(get_current_user)
 ):
     return current_user

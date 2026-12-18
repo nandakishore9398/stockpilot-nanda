@@ -8,7 +8,7 @@ from backend.app.core.security import decode_access_token
 from backend.app.db.dependencies import get_db
 from backend.app.crud import auth as auth_crud
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/verify-otp")
 
 
 def get_current_user(
@@ -37,3 +37,29 @@ def get_current_user(
         raise credentials_exception
 
     return user
+
+
+ALLOWED_ROLES = {"admin", "staff"}
+
+
+def require_roles(*allowed_roles: str):
+
+    if not allowed_roles:
+        raise ValueError("At least one role must be specified")
+
+    if not set(allowed_roles).issubset(ALLOWED_ROLES):
+        raise ValueError("Invalid role specified")
+
+    def role_checker(
+        current_user=Depends(get_current_user)
+    ):
+
+        if current_user.role not in allowed_roles:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You do not have permission to perform this action"
+            )
+
+        return current_user
+
+    return role_checker
