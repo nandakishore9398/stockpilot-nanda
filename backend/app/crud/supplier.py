@@ -5,9 +5,10 @@ from sqlalchemy.orm import Session
 from backend.app.models.supplier import Supplier
 
 
-def create_supplier(db: Session, data: dict):
+def create_supplier(db: Session, supplier_data: dict):
+    supplier = Supplier(**supplier_data)
+
     try:
-        supplier = Supplier(**data)
         db.add(supplier)
         db.commit()
         db.refresh(supplier)
@@ -25,10 +26,11 @@ def get_supplier_by_id(db: Session, supplier_id: int):
     return db.get(Supplier, supplier_id)
 
 
-def update_supplier(db: Session, supplier: Supplier, data: dict):
+def update_supplier(db: Session, supplier: Supplier, update_data: dict):
     try:
-        for key, value in data.items():
+        for key, value in update_data.items():
             setattr(supplier, key, value)
+
         db.commit()
         db.refresh(supplier)
         return supplier

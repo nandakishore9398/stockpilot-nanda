@@ -70,3 +70,10 @@ class ProductResponse(BaseModel):
     supplier_id: int | None = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class ProductPaginatedResponse(BaseModel):
+    items: list[ProductResponse]
+    total: int
+    page: int
+    size: int

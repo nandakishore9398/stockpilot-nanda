@@ -1,16 +1,35 @@
+from pydantic import (
+    BaseModel,
+    EmailStr,
+    ConfigDict,
+    Field,
+    field_validator,
+)
 
-from pydantic import BaseModel, EmailStr, ConfigDict
-from pydantic import Field
 
 class UserRegister(BaseModel):
     name: str
     email: EmailStr
     password: str
 
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_email(cls, value):
+        if isinstance(value, str):
+            return value.strip().lower()
+        return value
+
 
 class UserLogin(BaseModel):
     email: EmailStr
     password: str
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_email(cls, value):
+        if isinstance(value, str):
+            return value.strip().lower()
+        return value
 
 
 class UserResponse(BaseModel):
@@ -36,5 +55,12 @@ class OTPVerifyRequest(BaseModel):
     email: EmailStr
     otp: str = Field(
         pattern=r"^[0-9]{6}$",
-        description="Six-digit login OTP"
+        description="Six-digit login OTP",
     )
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_email(cls, value):
+        if isinstance(value, str):
+            return value.strip().lower()
+        return value

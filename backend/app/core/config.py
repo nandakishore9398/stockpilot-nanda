@@ -14,7 +14,7 @@ class Settings(BaseSettings):
 
     # Login OTP configuration
     OTP_EXPIRE_MINUTES: int = 5
-    OTP_MAX_ATTEMPTS: int = 5
+    OTP_MAX_ATTEMPTS: int = 3
 
     model_config = SettingsConfigDict(
         env_file="backend/.env",

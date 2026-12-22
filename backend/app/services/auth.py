@@ -20,9 +20,11 @@ from backend.app.core.security import (
 
 
 def register_user(db: Session, user_data: UserRegister):
+    normalized_email = user_data.email.strip().lower()
 
     existing_user = auth_crud.get_user_by_email(
-        db, user_data.email
+        db,
+        normalized_email,
     )
 
     if existing_user:
@@ -30,9 +32,9 @@ def register_user(db: Session, user_data: UserRegister):
 
     user_details = {
         "name": user_data.name,
-        "email": user_data.email,
+        "email": normalized_email,
         "password_hash": hash_password(user_data.password),
-        "role": "staff"
+        "role": "staff",
     }
 
     try:
@@ -41,20 +43,27 @@ def register_user(db: Session, user_data: UserRegister):
     except IntegrityError as error:
         db.rollback()
 
-        existing_user = auth_crud.get_user_by_email(
-            db, user_data.email
+        # Identify the exact PostgreSQL constraint that failed.
+        original_error = error.orig
+        diagnostic = getattr(original_error, "diag", None)
+        constraint_name = getattr(
+            diagnostic,
+            "constraint_name",
+            None,
         )
 
-        if existing_user:
+        if constraint_name == "uq_users_email":
             raise ValueError(
                 "Email is already registered"
             ) from error
 
+        # Do not hide unrelated database integrity errors.
         raise
 
-
 def login_user(db: Session, email: str, password: str):
+    email = email.strip().lower()
 
+    # Keep the rest of your existing login_user function unchanged.
     # 1. Find user
     user = auth_crud.get_user_by_email(db, email)
 

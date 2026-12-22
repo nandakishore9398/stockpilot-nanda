@@ -29,7 +29,7 @@ class Product(Base):
 
     supplier_id: Mapped[int | None] = mapped_column(
         Integer,
-        ForeignKey("suppliers.id"),
+        ForeignKey("suppliers.id" , ondelete="RESTRICT"),
         nullable=True,
     )
 
@@ -59,8 +59,9 @@ class Product(Base):
     )
 
     stock_movements: Mapped[list["StockMovement"]] = relationship(
-        back_populates="product"
-    )
+    back_populates="product",
+    passive_deletes="all",
+)
 
     __table_args__ = (
         UniqueConstraint("sku", name="uq_products_sku"),
