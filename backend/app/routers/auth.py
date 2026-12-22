@@ -70,14 +70,14 @@ def login(
     response_model=TokenResponse
 )
 def verify_otp_endpoint(
-    otp_data: OTPVerifyRequest,
+    form_data: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db)
 ):
     try:
         return auth_service.verify_login_otp(
             db,
-            otp_data.email,
-            otp_data.otp
+            form_data.username,
+            form_data.password
         )
 
     except ValueError as error:

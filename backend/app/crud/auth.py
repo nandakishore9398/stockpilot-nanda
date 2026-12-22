@@ -6,9 +6,11 @@ from backend.app.models.login_otp import LoginOTP
 
 
 def get_user_by_email(db: Session, email: str):
+    normalized_email = email.strip().lower()
+
     return (
         db.query(User)
-        .filter(User.email == email)
+        .filter(User.email == normalized_email)
         .first()
     )
 
