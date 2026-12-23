@@ -2,7 +2,9 @@ from sqlalchemy.orm import Session
 
 from backend.app.crud import stock as stock_crud
 from backend.app.models.supplier import Supplier
-
+from backend.app.core.product_cache import (
+    invalidate_product_and_low_stock_cache,
+)
 
 def _apply_stock_movement(
     db: Session,
@@ -92,8 +94,11 @@ def _apply_stock_movement(
             },
         )
 
-        # 6. Commit both operations together.
+        # Commit product quantity and stock movement together.
         db.commit()
+
+        # Invalidate only after the database commit succeeds.
+        invalidate_product_and_low_stock_cache(product_id)
 
         db.refresh(movement)
 
