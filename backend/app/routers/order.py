@@ -23,6 +23,13 @@ router = APIRouter(
 # Helper: Convert service exceptions into HTTP responses
 def handle_order_exception(error):
 
+
+    if isinstance(error, order_service.InsufficientStockError):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(error)
+        )
+
     if isinstance(error, LookupError):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
