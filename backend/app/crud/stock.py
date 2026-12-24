@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from backend.app.models.product import Product
@@ -86,3 +86,39 @@ def get_stock_movement_by_id(
     )
 
     return db.scalar(statement)
+
+
+def decrease_stock_atomic(
+    db: Session,
+    product_id: int,
+    quantity: int,
+) -> bool:
+    """
+    Atomically decrease stock only when sufficient quantity exists.
+    Does not commit; the caller owns the transaction.
+    """
+    if quantity <= 0:
+        raise ValueError("Quantity must be greater than zero")
+
+    statement = (
+        update(Product)
+        .where(
+            Product.id == product_id,
+            Product.quantity >= quantity,
+        )
+        .values(
+            quantity=Product.quantity - quantity
+        )
+        .execution_options(synchronize_session=False)
+    )
+
+    result = db.execute(statement)
+
+    return result.rowcount == 1
+
+
+def product_exists(db: Session, product_id: int) -> bool:
+    statement = select(Product.id).where(
+        Product.id == product_id
+    )
+    return db.scalar(statement) is not None

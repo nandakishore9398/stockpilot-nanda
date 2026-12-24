@@ -1,12 +1,23 @@
 
 from decimal import Decimal
 
+from sqlalchemy import insert
 from sqlalchemy.orm import Session
 
 from backend.app.models.order import Order
 from backend.app.models.order_item import OrderItem
 from backend.app.schemas.order import OrderCreate, OrderUpdate
+
 from backend.app.crud import order as order_crud
+from backend.app.crud import stock as stock_crud
+
+from backend.app.core.product_cache import (
+    invalidate_product_and_low_stock_cache,
+)
+
+
+class InsufficientStockError(ValueError):
+    """Raised when a product does not have enough stock."""
 
 
 # Helper: Check order ownership
@@ -48,7 +59,6 @@ def prepare_order_items(db: Session, items):
         )
 
         order_items.append(order_item)
-
         total += price * item.quantity
 
     return order_items, total
@@ -62,24 +72,105 @@ def create_order(
 ):
 
     try:
+        # Step 1: Fetch products and prepare order item data.
+        products = {}
+        total = Decimal("0.00")
+        order_item_rows = []
 
-        order_items, total = prepare_order_items(
-            db,
-            order_data.items
-        )
+        for item in order_data.items:
 
+            product = order_crud.get_product_by_id(
+                db,
+                item.product_id
+            )
+
+            if product is None:
+                raise LookupError(
+                    f"Product with ID {item.product_id} not found"
+                )
+
+            products[product.id] = product
+
+            price = product.unit_price
+
+            order_item_rows.append({
+                "product_id": product.id,
+                "quantity": item.quantity,
+                "price": price,
+            })
+
+            total += price * item.quantity
+
+        # Step 2: Create order and obtain its ID.
         new_order = Order(
             customer_name=order_data.customer_name,
             created_by=current_user.id,
-            total=total
+            total=total,
         )
-
-        new_order.items = order_items
 
         order_crud.create_order(db, new_order)
 
+        # Step 3: Atomically decrease stock.
+        # Consistent product ID ordering reduces deadlock risk.
+        for product_id in sorted(products):
+
+            item = next(
+                item for item in order_data.items
+                if item.product_id == product_id
+            )
+
+            updated = stock_crud.decrease_stock_atomic(
+                db,
+                product_id,
+                item.quantity,
+            )
+
+            if not updated:
+
+                if not stock_crud.product_exists(db, product_id):
+                    raise LookupError(
+                        f"Product with ID {product_id} not found"
+                    )
+
+                raise InsufficientStockError(
+                    f"Insufficient stock for product ID {product_id}"
+                )
+
+        # Step 4: Bulk insert all order items.
+        for row in order_item_rows:
+            row["order_id"] = new_order.id
+
+        db.execute(
+            insert(OrderItem),
+            order_item_rows,
+        )
+
+        # Step 5: Create OUT stock movements.
+        for item in order_data.items:
+
+            product = products[item.product_id]
+
+            stock_crud.create_stock_movement(
+                db,
+                {
+                    "product_id": product.id,
+                    "supplier_id": product.supplier_id,
+                    "movement_type": "OUT",
+                    "quantity_change": -item.quantity,
+                    "reason": f"Order #{new_order.id}",
+                    "notes": None,
+                    "created_by": current_user.id,
+                }
+            )
+
+        # Step 6: Commit everything together.
         db.commit()
 
+        # Step 7: Invalidate caches only after successful commit.
+        for product_id in products:
+            invalidate_product_and_low_stock_cache(product_id)
+
+        # Step 8: Return order with its items.
         return order_crud.get_order_by_id(
             db,
             new_order.id
@@ -181,10 +272,7 @@ def delete_order(
 
     try:
 
-        # Delete associated items first
         order_crud.delete_order_items(db, order.id)
-
-        # Delete the order
         order_crud.delete_order(db, order)
 
         db.commit()
