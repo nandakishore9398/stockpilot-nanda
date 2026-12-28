@@ -1,13 +1,69 @@
+
+/* ========================================
+   STOCKPILOT - GLOBAL DESIGN SYSTEM
+======================================== */
+
+:root {
+  font-family: Inter, "Segoe UI", Arial, sans-serif;
+
+  color: #1e293b;
+  background: #f8fafc;
+
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+
+  --primary: #1d4ed8;
+  --primary-dark: #1e40af;
+  --navy: #172554;
+
+  --background: #f8fafc;
+  --surface: #ffffff;
+
+  --text: #1e293b;
+  --muted: #64748b;
+
+  --border: #e2e8f0;
+
+  --success: #15803d;
+  --danger: #dc2626;
+
+  --radius: 10px;
+}
+
+/* ========================================
+   RESET
+======================================== */
+
 * {
-  margin: 0;
-  padding: 0;
   box-sizing: border-box;
 }
 
 body {
-  font-family: Arial, sans-serif;
-  background-color: #f4f6f9;
-  color: #222;
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+
+  background: var(--background);
+  color: var(--text);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+a {
+  color: var(--primary);
+}
+
+/* ========================================
+   APPLICATION LAYOUT
+======================================== */
+
+#root {
+  min-height: 100vh;
 }
 
 .app-layout {
@@ -16,126 +72,401 @@ body {
   flex-direction: column;
 }
 
-/* Navbar */
+.main-content {
+  flex: 1;
+  width: 100%;
+}
+
+/* ========================================
+   NAVIGATION
+======================================== */
 
 .navbar {
-  background-color: #172554;
+  background: var(--navy);
   color: white;
-  padding: 20px 8%;
+
+  padding: 18px 5%;
+
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  justify-content: space-between;
+  gap: 25px;
+
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.12);
 }
 
 .navbar-brand h2 {
+  margin: 0;
   font-size: 25px;
+  font-weight: 750;
+  letter-spacing: -0.5px;
+  color: white;
 }
 
 .navbar-links {
   display: flex;
-  gap: 25px;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .navbar-links a {
-  color: white;
+  color: #cbd5e1;
+
   text-decoration: none;
-  font-size: 15px;
+  font-size: 14px;
+  font-weight: 500;
+
+  padding: 10px 13px;
+  border-radius: 7px;
+
+  transition: 0.2s ease;
 }
 
 .navbar-links a:hover {
-  color: #93c5fd;
+  background: rgba(255, 255, 255, 0.1);
+  color: white;
 }
 
-/* Main content */
-
-.main-content {
-  flex: 1;
+.navbar-links a.active {
+  background: #2563eb;
+  color: white;
+  font-weight: 650;
 }
 
-/* Hero section */
+/* ========================================
+   PAGE CONTAINER
+======================================== */
 
-.hero {
-  background-color: #dbeafe;
-  padding: 55px 8%;
-  text-align: center;
+.page {
+  width: min(1200px, 92%);
+  margin: 0 auto;
+
+  padding: 45px 0;
+  min-height: 70vh;
 }
 
-.hero h1 {
-  color: #172554;
+.page h1 {
+  color: var(--navy);
   font-size: 32px;
-  margin-bottom: 12px;
+  font-weight: 750;
+
+  margin: 0 0 30px;
+  letter-spacing: -0.7px;
 }
 
-.hero p {
-  color: #475569;
-  font-size: 17px;
+.page h2 {
+  color: var(--navy);
 }
 
-/* Products */
-
-.products-section {
-  padding: 45px 8%;
+.page h3 {
+  color: #1e293b;
 }
 
-.products-section h2 {
-  color: #172554;
-  margin-bottom: 25px;
-}
+/* ========================================
+   PRODUCTS GRID
+======================================== */
 
 .products-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 25px;
+
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(260px, 1fr)
+  );
+
+  gap: 22px;
 }
 
-/* Product card */
+/* ========================================
+   PRODUCT CARD
+======================================== */
 
 .product-card {
-  background-color: white;
-  padding: 25px;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.05);
+  background: var(--surface);
+
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+
+  padding: 24px;
+
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.product-card:hover {
+  transform: translateY(-3px);
+
+  border-color: #bfdbfe;
+
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.08);
 }
 
 .product-card h3 {
-  color: #172554;
-  margin-bottom: 18px;
+  margin: 0 0 20px;
+
+  font-size: 19px;
+  font-weight: 700;
 }
 
 .product-card p {
-  margin-bottom: 12px;
-  color: #475569;
-  font-size: 15px;
+  margin: 12px 0;
+
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
 }
 
-/* Footer */
+.product-card strong {
+  color: var(--text);
+}
+
+/* ========================================
+   BUTTONS
+======================================== */
+
+.edit-product-button {
+  display: inline-block;
+
+  margin-top: 14px;
+  padding: 10px 17px;
+
+  background: var(--primary);
+  color: white;
+
+  border: none;
+  border-radius: 7px;
+
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.edit-product-button:hover {
+  background: var(--primary-dark);
+  color: white;
+}
+
+button {
+  cursor: pointer;
+}
+
+.app-form button {
+  background: var(--primary);
+  color: white;
+
+  border: none;
+  border-radius: 7px;
+
+  padding: 12px 18px;
+
+  font-weight: 600;
+
+  transition: background 0.2s ease;
+}
+
+.app-form button:hover {
+  background: var(--primary-dark);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 2px;
+}
+
+/* ========================================
+   FORMS
+======================================== */
+
+.app-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+
+  width: 100%;
+  max-width: 480px;
+
+  padding: 28px;
+
+  background: var(--surface);
+
+  border: 1px solid var(--border);
+  border-radius: 12px;
+
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.05);
+}
+
+.app-form label {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.app-form input,
+.app-form select,
+.app-form textarea {
+  width: 100%;
+
+  padding: 12px 13px;
+
+  color: var(--text);
+  background: white;
+
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+
+  font-size: 14px;
+
+  transition: border-color 0.2s ease;
+}
+
+.app-form input:focus,
+.app-form select:focus,
+.app-form textarea:focus {
+  outline: none;
+  border-color: var(--primary);
+
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+.app-form textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+
+/* ========================================
+   ERROR MESSAGES
+======================================== */
+
+.error {
+  color: var(--danger);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* ========================================
+   TABLES
+======================================== */
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  overflow: hidden;
+}
+
+th,
+td {
+  padding: 14px 16px;
+
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+
+th {
+  background: #f1f5f9;
+  color: var(--navy);
+
+  font-size: 13px;
+  font-weight: 700;
+}
+
+td {
+  font-size: 14px;
+}
+
+tr:last-child td {
+  border-bottom: none;
+}
+
+/* ========================================
+   FOOTER
+======================================== */
 
 .footer {
-  background-color: #172554;
-  color: white;
+  margin-top: auto;
+
+  padding: 22px 5%;
+
+  background: white;
+  border-top: 1px solid var(--border);
+
   text-align: center;
-  padding: 22px;
 }
 
 .footer p {
   margin: 5px 0;
-  font-size: 14px;
+
+  color: var(--muted);
+  font-size: 13px;
 }
 
-/* Responsive */
+/* ========================================
+   RESPONSIVE DESIGN
+======================================== */
 
-@media (max-width: 600px) {
+@media (max-width: 900px) {
   .navbar {
     flex-direction: column;
-    gap: 15px;
+    align-items: flex-start;
+    padding: 18px 4%;
   }
 
   .navbar-links {
-    gap: 15px;
+    justify-content: flex-start;
+    width: 100%;
   }
 
-  .hero h1 {
-    font-size: 25px;
+  .page {
+    width: 92%;
+    padding: 30px 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .navbar-links {
+    gap: 5px;
+  }
+
+  .navbar-links a {
+    font-size: 13px;
+    padding: 9px;
+  }
+
+  .page h1 {
+    font-size: 26px;
+  }
+
+  .products-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .product-card {
+    padding: 20px;
+  }
+
+  .app-form {
+    padding: 20px;
+  }
+
+  table {
+    display: block;
+    overflow-x: auto;
+    white-space: nowrap;
   }
 }
