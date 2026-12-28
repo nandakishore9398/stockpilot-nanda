@@ -182,3 +182,24 @@
     border-right-color: var(--border);
   }
 }
+
+.edit-product-button {
+  display: inline-block;
+  margin-top: 12px;
+  padding: 9px 16px;
+  border-radius: 6px;
+  background-color: #2563eb;
+  color: white;
+  text-decoration: none;
+  font-weight: 600;
+  transition: background-color 0.2s ease;
+}
+
+.edit-product-button:hover {
+  background-color: #1d4ed8;
+}
+
+.edit-product-button:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 3px;
+}

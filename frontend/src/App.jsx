@@ -1,25 +1,38 @@
+import { Navigate, Route, Routes } from "react-router-dom";
+
 import Layout from "./layouts/Layout";
-import ProductCard from "./components/ProductCard";
-import products from "./data/products";
+
+import Login from "./pages/auth/Login";
+import VerifyOTP from "./pages/auth/VerifyOTP";
+
+import ProductsList from "./pages/products/ProductsList";
+import AddProduct from "./pages/products/AddProduct";
+import EditProduct from "./pages/products/EditProduct";
+
+import Suppliers from "./pages/suppliers/Suppliers";
+import StockMovement from "./pages/stock/StockMovement";
+import CreateOrder from "./pages/orders/CreateOrder";
+import LowStockDashboard from "./pages/dashboard/LowStockDashboard";
 
 function App() {
   return (
-    <Layout>
-      <section className="hero" id="home">
-        <h1>Welcome to StockPilot</h1>
-        <p>Smart Inventory Management System</p>
-      </section>
+    <Routes>
+      <Route path="/login" element={<Login />} />
+      <Route path="/verify-otp" element={<VerifyOTP />} />
 
-      <section className="products-section" id="products">
-        <h2>Our Products</h2>
+      <Route element={<Layout />}>
+        <Route path="/" element={<Navigate to="/products" replace />} />
+        <Route path="/products" element={<ProductsList />} />
+        <Route path="/products/add" element={<AddProduct />} />
+        <Route path="/products/edit/:id" element={<EditProduct />} />
+        <Route path="/suppliers" element={<Suppliers />} />
+        <Route path="/stock" element={<StockMovement />} />
+        <Route path="/orders/create" element={<CreateOrder />} />
+        <Route path="/dashboard/low-stock" element={<LowStockDashboard />} />
+      </Route>
 
-        <div className="products-grid">
-          {products.map((product) => (
-            <ProductCard key={product.id} product={product} />
-          ))}
-        </div>
-      </section>
-    </Layout>
+      <Route path="*" element={<Navigate to="/products" replace />} />
+    </Routes>
   );
 }
 

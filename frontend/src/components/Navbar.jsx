@@ -1,3 +1,5 @@
+import { NavLink } from "react-router-dom";
+
 function Navbar() {
   return (
     <nav className="navbar">
@@ -6,9 +8,13 @@ function Navbar() {
       </div>
 
       <div className="navbar-links">
-        <a href="#home">Home</a>
-        <a href="#products">Products</a>
-        <a href="#footer">About</a>
+        <NavLink to="/products">Products</NavLink>
+        <NavLink to="/products/add">Add Product</NavLink>
+        <NavLink to="/suppliers">Suppliers</NavLink>
+        <NavLink to="/stock">Stock In/Out</NavLink>
+        <NavLink to="/orders/create">Create Order</NavLink>
+        <NavLink to="/dashboard/low-stock">Low Stock</NavLink>
+        <NavLink to="/login">Login</NavLink>
       </div>
     </nav>
   );

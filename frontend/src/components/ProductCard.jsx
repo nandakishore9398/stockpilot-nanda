@@ -1,3 +1,6 @@
+
+import { Link } from "react-router-dom";
+
 function ProductCard({ product }) {
   return (
     <div className="product-card">
@@ -8,12 +11,20 @@ function ProductCard({ product }) {
       </p>
 
       <p>
-        <strong>Price:</strong> INR {product.unit_price.toLocaleString("en-IN")}
+        <strong>Price:</strong> INR{" "}
+        {product.unit_price.toLocaleString("en-IN")}
       </p>
 
       <p>
         <strong>Quantity:</strong> {product.quantity}
       </p>
+
+      <Link
+        to={`/products/edit/${product.id}`}
+        className="edit-product-button"
+      >
+        Edit Product
+      </Link>
     </div>
   );
 }
