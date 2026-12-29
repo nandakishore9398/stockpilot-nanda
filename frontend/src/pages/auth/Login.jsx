@@ -1,46 +1,128 @@
+
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
+
+import { apiRequest } from "../../services/api";
+import "./Auth.css";
 
 function Login() {
   const navigate = useNavigate();
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
+
+    setError("");
 
     if (!email.includes("@")) {
       setError("Enter a valid email address.");
       return;
     }
 
-    if (password.length < 6) {
-      setError("Password must contain at least 6 characters.");
+    if (!password) {
+      setError("Enter your password.");
       return;
     }
 
-    setError("");
-    navigate("/verify-otp");
+    setLoading(true);
+
+    try {
+      const formData = new URLSearchParams();
+      formData.append("username", email.trim());
+      formData.append("password", password);
+
+      const response = await apiRequest("/auth/login", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (response.otp_required) {
+        sessionStorage.setItem(
+          "stockpilot_pending_email",
+          email.trim()
+        );
+
+        navigate("/verify-otp");
+      } else {
+        setError(
+          "Unexpected login response. Please try again."
+        );
+      }
+    } catch (err) {
+      setError(err.message || "Login failed. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
-    <section className="page">
-      <h1>Login</h1>
+    <section className="auth-page">
+      <div className="auth-card">
 
-      <form className="app-form" onSubmit={handleSubmit}>
-        <label>Email</label>
-        <input type="email" value={email}
-          onChange={(e) => setEmail(e.target.value)} required />
+        <div className="auth-brand">
+          <div className="auth-logo">S</div>
 
-        <label>Password</label>
-        <input type="password" value={password}
-          onChange={(e) => setPassword(e.target.value)} required />
+          <h1>StockPilot</h1>
 
-        {error && <p className="error">{error}</p>}
+          <p className="auth-subtitle">
+            Inventory management made simple.
+            <br />
+            Sign in to access your dashboard.
+          </p>
+        </div>
 
-        <button type="submit">Continue</button>
-      </form>
+        <form className="auth-form" onSubmit={handleSubmit}>
+
+          <label htmlFor="email">Email Address</label>
+
+          <input
+            id="email"
+            type="email"
+            placeholder="Enter your email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="username"
+            required
+          />
+
+          <label htmlFor="password">Password</label>
+
+          <input
+            id="password"
+            type="password"
+            placeholder="Enter your password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="current-password"
+            required
+          />
+
+          {error && (
+            <p className="auth-error" role="alert">
+              {error}
+            </p>
+          )}
+
+          <button
+            className="auth-button"
+            type="submit"
+            disabled={loading}
+          >
+            {loading ? "Signing in..." : "Continue"}
+          </button>
+
+        </form>
+
+        <p className="auth-footer">
+          Don't have an account?{" "}
+          <Link to="/register">Register</Link>
+        </p>
+
+      </div>
     </section>
   );
 }
