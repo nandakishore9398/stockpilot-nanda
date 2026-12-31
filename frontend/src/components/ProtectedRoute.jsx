@@ -1,6 +1,6 @@
 
 import { Navigate, Outlet, useLocation } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 
 function ProtectedRoute() {
   const { isAuthenticated, loading } = useAuth();
@@ -28,3 +28,4 @@ function ProtectedRoute() {
 }
 
 export default ProtectedRoute;
+

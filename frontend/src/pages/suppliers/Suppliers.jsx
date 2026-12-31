@@ -1,88 +1,276 @@
-import { useState } from "react";
+
+import { useCallback, useEffect, useState } from "react";
+
+import { useAuth } from "../../context/useAuth";
+import {
+  getSuppliers,
+  createSupplier,
+  updateSupplier,
+  deleteSupplier,
+} from "../../services/api";
+
+import LoadingState from "../../components/LoadingState";
+import ErrorMessage from "../../components/ErrorMessage";
+import EmptyState from "../../components/EmptyState";
+
+const initialForm = {
+  name: "",
+  email: "",
+  phone: "",
+  address: "",
+};
 
 function Suppliers() {
-  const [suppliers, setSuppliers] = useState([
-    { id: 1, name: "ABC Electronics", email: "abc@example.com", phone: "9876543210" },
-    { id: 2, name: "Global Supplies", email: "global@example.com", phone: "9876543211" },
-  ]);
+  const { token, user } = useAuth();
+  const isAdmin = user?.role === "admin";
 
-  const [form, setForm] = useState({
-    name: "",
-    email: "",
-    phone: "",
-  });
+  const [suppliers, setSuppliers] = useState([]);
+  const [form, setForm] = useState(initialForm);
 
+  const [editingId, setEditingId] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
-  function handleSubmit(e) {
-    e.preventDefault();
-
-    if (!form.name.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
-      setError("Enter a supplier name and valid email.");
-      return;
+  const fetchSuppliers = useCallback(async () => {
+    try {
+      const data = await getSuppliers(token);
+      setSuppliers(data);
+    } catch (err) {
+      setError(err.message || "Failed to load suppliers.");
+    } finally {
+      setLoading(false);
     }
+  }, [token]);
 
-    if (!/^\d{10}$/.test(form.phone)) {
-      setError("Phone number must contain 10 digits.");
-      return;
-    }
+  useEffect(() => {
+    if (!token) return;
 
-    setSuppliers([
-      ...suppliers,
-      { id: Date.now(), ...form },
-    ]);
+    let cancelled = false;
 
-    setForm({ name: "", email: "", phone: "" });
+    Promise.resolve().then(() => {
+      if (!cancelled) {
+        fetchSuppliers();
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [token, fetchSuppliers]);
+
+  function handleChange(event) {
+    const { name, value } = event.target;
+
+    setForm((current) => ({
+      ...current,
+      [name]: value,
+    }));
+  }
+
+  function resetForm() {
+    setForm(initialForm);
+    setEditingId(null);
     setError("");
+    setSuccess("");
+  }
+
+  function handleEdit(supplier) {
+    setEditingId(supplier.id);
+
+    setForm({
+      name: supplier.name || "",
+      email: supplier.email || "",
+      phone: supplier.phone || "",
+      address: supplier.address || "",
+    });
+
+    setError("");
+    setSuccess("");
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+
+    if (!isAdmin) return;
+
+    try {
+      setSubmitting(true);
+      setError("");
+      setSuccess("");
+
+      const supplierData = {
+        name: form.name.trim(),
+        address: form.address.trim(),
+        email: form.email.trim() || null,
+        phone: form.phone.trim() || null,
+      };
+
+      if (editingId) {
+        await updateSupplier(editingId, supplierData, token);
+        setSuccess("Supplier updated successfully.");
+      } else {
+        await createSupplier(supplierData, token);
+        setSuccess("Supplier created successfully.");
+      }
+
+      setForm(initialForm);
+      setEditingId(null);
+
+      await fetchSuppliers();
+    } catch (err) {
+      setError(err.message || "Failed to save supplier.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleDelete(supplier) {
+    if (!isAdmin) return;
+
+    const confirmed = window.confirm(
+      `Are you sure you want to delete "${supplier.name}"?`
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setError("");
+      setSuccess("");
+
+      await deleteSupplier(supplier.id, token);
+
+      setSuppliers((current) =>
+        current.filter((item) => item.id !== supplier.id)
+      );
+
+      setSuccess("Supplier deleted successfully.");
+
+      if (editingId === supplier.id) {
+        resetForm();
+      }
+    } catch (err) {
+      setError(err.message || "Failed to delete supplier.");
+    }
   }
 
   return (
     <section className="page">
       <h1>Suppliers</h1>
 
-      <form className="app-form" onSubmit={handleSubmit}>
-        <label>Supplier Name</label>
-        <input
-          value={form.name}
-          onChange={(e) => setForm({ ...form, name: e.target.value })}
-          required
-        />
+      {error && <ErrorMessage message={error} />}
 
-        <label>Email</label>
-        <input
-          type="email"
-          value={form.email}
-          onChange={(e) => setForm({ ...form, email: e.target.value })}
-          required
-        />
+      {success && (
+        <p className="success" role="status">
+          {success}
+        </p>
+      )}
 
-        <label>Phone</label>
-        <input
-          type="tel"
-          value={form.phone}
-          onChange={(e) =>
-            setForm({ ...form, phone: e.target.value.replace(/\D/g, "") })
-          }
-          maxLength="10"
-          required
-        />
+      {isAdmin && (
+        <form className="app-form" onSubmit={handleSubmit}>
+          <h2>{editingId ? "Edit Supplier" : "Add Supplier"}</h2>
 
-        {error && <p className="error">{error}</p>}
+          <label htmlFor="supplier-name">Supplier Name</label>
+          <input
+            id="supplier-name"
+            name="name"
+            value={form.name}
+            onChange={handleChange}
+            maxLength={100}
+            required
+          />
 
-        <button type="submit">Add Supplier</button>
-      </form>
+          <label htmlFor="supplier-email">Email</label>
+          <input
+            id="supplier-email"
+            name="email"
+            type="email"
+            value={form.email}
+            onChange={handleChange}
+          />
+
+          <label htmlFor="supplier-phone">Phone</label>
+          <input
+            id="supplier-phone"
+            name="phone"
+            type="tel"
+            value={form.phone}
+            onChange={handleChange}
+          />
+
+          <label htmlFor="supplier-address">Address</label>
+          <textarea
+            id="supplier-address"
+            name="address"
+            value={form.address}
+            onChange={handleChange}
+            maxLength={255}
+            required
+          />
+
+          <button type="submit" disabled={submitting}>
+            {submitting
+              ? "Saving..."
+              : editingId
+                ? "Update Supplier"
+                : "Add Supplier"}
+          </button>
+
+          {editingId && (
+            <button
+              type="button"
+              onClick={resetForm}
+              disabled={submitting}
+            >
+              Cancel Edit
+            </button>
+          )}
+        </form>
+      )}
 
       <h2>Supplier List</h2>
 
-      <div className="products-grid">
-        {suppliers.map((supplier) => (
-          <div className="product-card" key={supplier.id}>
-            <h3>{supplier.name}</h3>
-            <p>Email: {supplier.email}</p>
-            <p>Phone: {supplier.phone}</p>
-          </div>
-        ))}
-      </div>
+      {loading && <LoadingState message="Loading suppliers..." />}
+
+      {!loading && !error && suppliers.length === 0 && (
+        <EmptyState
+          title="No suppliers found"
+          message="There are currently no suppliers registered."
+        />
+      )}
+
+      {!loading && suppliers.length > 0 && (
+        <div className="products-grid">
+          {suppliers.map((supplier) => (
+            <div className="product-card" key={supplier.id}>
+              <h3>{supplier.name}</h3>
+
+              <p>Email: {supplier.email || "Not provided"}</p>
+              <p>Phone: {supplier.phone || "Not provided"}</p>
+              <p>Address: {supplier.address || "Not provided"}</p>
+
+              {isAdmin && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleEdit(supplier)}
+                  >
+                    Edit
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(supplier)}
+                  >
+                    Delete
+                  </button>
+                </>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

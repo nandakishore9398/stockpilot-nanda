@@ -1,7 +1,7 @@
 
 import { Link } from "react-router-dom";
 
-function ProductCard({ product }) {
+function ProductCard({ product, isAdmin = false }) {
   return (
     <div className="product-card">
       <h3>{product.name}</h3>
@@ -19,12 +19,14 @@ function ProductCard({ product }) {
         <strong>Quantity:</strong> {product.quantity}
       </p>
 
-      <Link
-        to={`/products/edit/${product.id}`}
-        className="edit-product-button"
-      >
-        Edit Product
-      </Link>
+      {isAdmin && (
+        <Link
+          to={`/products/edit/${product.id}`}
+          className="edit-product-button"
+        >
+          Edit Product
+        </Link>
+      )}
     </div>
   );
 }

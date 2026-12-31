@@ -1,4 +1,5 @@
 
+from collections import defaultdict
 from decimal import Decimal
 
 from sqlalchemy import insert
@@ -20,9 +21,7 @@ class InsufficientStockError(ValueError):
     """Raised when a product does not have enough stock."""
 
 
-# Helper: Check order ownership
 def check_order_access(order: Order, current_user):
-
     if current_user.role == "admin":
         return
 
@@ -32,17 +31,14 @@ def check_order_access(order: Order, current_user):
         )
 
 
-# Helper: Prepare order items and calculate total
 def prepare_order_items(db: Session, items):
-
     order_items = []
     total = Decimal("0.00")
 
     for item in items:
-
         product = order_crud.get_product_by_id(
             db,
-            item.product_id
+            item.product_id,
         )
 
         if product is None:
@@ -50,58 +46,163 @@ def prepare_order_items(db: Session, items):
                 f"Product with ID {item.product_id} not found"
             )
 
-        price = product.unit_price
-
-        order_item = OrderItem(
-            product_id=product.id,
-            quantity=item.quantity,
-            price=price
+        order_items.append(
+            OrderItem(
+                product_id=product.id,
+                quantity=item.quantity,
+                price=product.unit_price,
+            )
         )
 
-        order_items.append(order_item)
-        total += price * item.quantity
+        total += product.unit_price * item.quantity
 
     return order_items, total
+
+
+def _record_order_movement(
+    db: Session,
+    product,
+    quantity_change: int,
+    order_id: int,
+    current_user_id: int,
+):
+    if quantity_change == 0:
+        return
+
+    movement_type = "IN" if quantity_change > 0 else "OUT"
+
+    stock_crud.create_stock_movement(
+        db,
+        {
+            "product_id": product.id,
+            "supplier_id": product.supplier_id,
+            "movement_type": movement_type,
+            "quantity_change": quantity_change,
+            "reason": f"Order #{order_id} inventory reconciliation",
+            "notes": None,
+            "created_by": current_user_id,
+        },
+    )
+
+
+def _reconcile_order_stock(
+    db: Session,
+    order_id: int,
+    old_items,
+    new_items,
+    current_user_id: int,
+):
+    old_quantities = defaultdict(int)
+    new_quantities = defaultdict(int)
+
+    for item in old_items:
+        old_quantities[item.product_id] += item.quantity
+
+    for item in new_items:
+        new_quantities[item.product_id] += item.quantity
+
+    product_ids = sorted(
+        set(old_quantities) | set(new_quantities)
+    )
+
+    products = {}
+
+    # Lock product rows in consistent order.
+    for product_id in product_ids:
+        product = stock_crud.get_product_for_update(
+            db,
+            product_id,
+        )
+
+        if product is None:
+            raise LookupError(
+                f"Product with ID {product_id} not found"
+            )
+
+        products[product_id] = product
+
+    for product_id in product_ids:
+        difference = (
+            new_quantities[product_id]
+            - old_quantities[product_id]
+        )
+
+        if difference > 0:
+            updated = stock_crud.decrease_stock_atomic(
+                db,
+                product_id,
+                difference,
+            )
+
+            if not updated:
+                raise InsufficientStockError(
+                    f"Insufficient stock for product ID {product_id}"
+                )
+
+        elif difference < 0:
+            updated = stock_crud.increase_stock_atomic(
+                db,
+                product_id,
+                abs(difference),
+            )
+
+            if not updated:
+                raise LookupError(
+                    f"Product with ID {product_id} not found"
+                )
+
+        if difference != 0:
+            _record_order_movement(
+                db=db,
+                product=products[product_id],
+                quantity_change=-difference,
+                order_id=order_id,
+                current_user_id=current_user_id,
+            )
+
+    return product_ids
 
 
 # 1. Create order
 def create_order(
     db: Session,
     order_data: OrderCreate,
-    current_user
+    current_user,
 ):
-
     try:
-        # Step 1: Fetch products and prepare order item data.
         products = {}
+        quantities = defaultdict(int)
         total = Decimal("0.00")
+
+        # Aggregate quantities by product ID.
+        for item in order_data.items:
+            quantities[item.product_id] += item.quantity
+
         order_item_rows = []
 
-        for item in order_data.items:
-
+        for product_id, quantity in quantities.items():
             product = order_crud.get_product_by_id(
                 db,
-                item.product_id
+                product_id,
             )
 
             if product is None:
                 raise LookupError(
-                    f"Product with ID {item.product_id} not found"
+                    f"Product with ID {product_id} not found"
                 )
 
-            products[product.id] = product
+            products[product_id] = product
 
-            price = product.unit_price
+            order_item_rows.append(
+                {
+                    "product_id": product_id,
+                    "quantity": quantity,
+                    "price": product.unit_price,
+                }
+            )
 
-            order_item_rows.append({
-                "product_id": product.id,
-                "quantity": item.quantity,
-                "price": price,
-            })
+            total += product.unit_price * quantity
 
-            total += price * item.quantity
-
-        # Step 2: Create order and obtain its ID.
         new_order = Order(
             customer_name=order_data.customer_name,
             created_by=current_user.id,
@@ -110,33 +211,35 @@ def create_order(
 
         order_crud.create_order(db, new_order)
 
-        # Step 3: Atomically decrease stock.
-        # Consistent product ID ordering reduces deadlock risk.
+        # Lock products in consistent order before stock deduction.
         for product_id in sorted(products):
-
-            item = next(
-                item for item in order_data.items
-                if item.product_id == product_id
+            locked_product = stock_crud.get_product_for_update(
+                db,
+                product_id,
             )
+
+            if locked_product is None:
+                raise LookupError(
+                    f"Product with ID {product_id} not found"
+                )
+
+            products[product_id] = locked_product
+
+        # Deduct aggregated quantities.
+        for product_id in sorted(quantities):
+            quantity = quantities[product_id]
 
             updated = stock_crud.decrease_stock_atomic(
                 db,
                 product_id,
-                item.quantity,
+                quantity,
             )
 
             if not updated:
-
-                if not stock_crud.product_exists(db, product_id):
-                    raise LookupError(
-                        f"Product with ID {product_id} not found"
-                    )
-
                 raise InsufficientStockError(
                     f"Insufficient stock for product ID {product_id}"
                 )
 
-        # Step 4: Bulk insert all order items.
         for row in order_item_rows:
             row["order_id"] = new_order.id
 
@@ -145,35 +248,23 @@ def create_order(
             order_item_rows,
         )
 
-        # Step 5: Create OUT stock movements.
-        for item in order_data.items:
-
-            product = products[item.product_id]
-
-            stock_crud.create_stock_movement(
-                db,
-                {
-                    "product_id": product.id,
-                    "supplier_id": product.supplier_id,
-                    "movement_type": "OUT",
-                    "quantity_change": -item.quantity,
-                    "reason": f"Order #{new_order.id}",
-                    "notes": None,
-                    "created_by": current_user.id,
-                }
+        for product_id, quantity in quantities.items():
+            _record_order_movement(
+                db=db,
+                product=products[product_id],
+                quantity_change=-quantity,
+                order_id=new_order.id,
+                current_user_id=current_user.id,
             )
 
-        # Step 6: Commit everything together.
         db.commit()
 
-        # Step 7: Invalidate caches only after successful commit.
         for product_id in products:
             invalidate_product_and_low_stock_cache(product_id)
 
-        # Step 8: Return order with its items.
         return order_crud.get_order_by_id(
             db,
-            new_order.id
+            new_order.id,
         )
 
     except Exception:
@@ -183,13 +274,12 @@ def create_order(
 
 # 2. Get all orders
 def get_all_orders(db: Session, current_user):
-
     if current_user.role == "admin":
         return order_crud.get_all_orders(db)
 
     return order_crud.get_all_orders(
         db,
-        user_id=current_user.id
+        user_id=current_user.id,
     )
 
 
@@ -197,9 +287,8 @@ def get_all_orders(db: Session, current_user):
 def get_order_by_id(
     db: Session,
     order_id: int,
-    current_user
+    current_user,
 ):
-
     order = order_crud.get_order_by_id(db, order_id)
 
     if order is None:
@@ -215,41 +304,62 @@ def update_order(
     db: Session,
     order_id: int,
     update_data: OrderUpdate,
-    current_user
+    current_user,
 ):
-
-    order = get_order_by_id(
-        db,
-        order_id,
-        current_user
-    )
-
     try:
+        # Lock order row before reading its items.
+        order = order_crud.get_order_for_update(
+            db,
+            order_id,
+        )
+
+        if order is None:
+            raise LookupError("Order not found")
+
+        check_order_access(order, current_user)
+
+        affected_product_ids = set()
 
         if update_data.customer_name is not None:
             order.customer_name = update_data.customer_name
 
         if update_data.items is not None:
+            old_items = list(order.items)
 
-            order_items, total = prepare_order_items(
+            new_items, total = prepare_order_items(
                 db,
-                update_data.items
+                update_data.items,
             )
 
-            order_crud.delete_order_items(db, order.id)
+            affected_product_ids = set(
+                _reconcile_order_stock(
+                    db=db,
+                    order_id=order.id,
+                    old_items=old_items,
+                    new_items=new_items,
+                    current_user_id=current_user.id,
+                )
+            )
+
+            order_crud.delete_order_items(
+                db,
+                order.id,
+            )
 
             db.flush()
-
             db.expire(order, ["items"])
 
-            order.items = order_items
+            order.items = new_items
             order.total = total
 
         db.commit()
 
+        for product_id in affected_product_ids:
+            invalidate_product_and_low_stock_cache(product_id)
+
         return order_crud.get_order_by_id(
             db,
-            order.id
+            order.id,
         )
 
     except Exception:
@@ -261,21 +371,44 @@ def update_order(
 def delete_order(
     db: Session,
     order_id: int,
-    current_user
+    current_user,
 ):
-
-    order = get_order_by_id(
-        db,
-        order_id,
-        current_user
-    )
-
     try:
+        # Lock order row before reading its items.
+        order = order_crud.get_order_for_update(
+            db,
+            order_id,
+        )
 
-        order_crud.delete_order_items(db, order.id)
-        order_crud.delete_order(db, order)
+        if order is None:
+            raise LookupError("Order not found")
+
+        check_order_access(order, current_user)
+
+        old_items = list(order.items)
+
+        affected_product_ids = _reconcile_order_stock(
+            db=db,
+            order_id=order.id,
+            old_items=old_items,
+            new_items=[],
+            current_user_id=current_user.id,
+        )
+
+        order_crud.delete_order_items(
+            db,
+            order.id,
+        )
+
+        order_crud.delete_order(
+            db,
+            order,
+        )
 
         db.commit()
+
+        for product_id in affected_product_ids:
+            invalidate_product_and_low_stock_cache(product_id)
 
         return True
 

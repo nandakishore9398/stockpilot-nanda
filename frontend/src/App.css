@@ -203,3 +203,20 @@
   outline: 2px solid #2563eb;
   outline-offset: 3px;
 }
+
+.order-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.order-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.success-message {
+  color: #15803d;
+  margin: 12px 0;
+  font-weight: 600;
+}

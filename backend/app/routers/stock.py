@@ -114,7 +114,7 @@ def stock_out(
 def create_stock_movement(
     data: StockMovementCreate,
     db: Session = Depends(get_db),
-    current_user=Depends(require_roles("admin", "staff")),
+    current_user=Depends(require_roles("admin")),
 ):
     try:
         return stock_service.create_stock_movement(

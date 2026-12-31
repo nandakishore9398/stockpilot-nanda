@@ -279,28 +279,102 @@ def test_get_missing_product_returns_404(
     assert response.status_code == 404
 
 
-def test_staff_cannot_manage_products(
+
+def test_staff_can_read_but_cannot_manage_products(
     client,
+    admin_user,
     staff_user,
     auth_headers,
 ):
-    headers = auth_headers(staff_user)
+    admin_headers = auth_headers(admin_user)
+    staff_headers = auth_headers(staff_user)
 
-    response = client.get("/products/", headers=headers)
+    # Admin creates a product.
+    created = create_product(client, admin_headers)
+    assert created.status_code == 201
+    product_id = created.json()["id"]
 
+    # Staff can read products.
+    response = client.get("/products/", headers=staff_headers)
+    assert response.status_code == 200
+
+    response = client.get(
+        f"/products/{product_id}",
+        headers=staff_headers,
+    )
+    assert response.status_code == 200
+
+    # Staff cannot create products.
+    response = client.post(
+        "/products/",
+        json=product_payload(sku="STAFF-1001"),
+        headers=staff_headers,
+    )
+    assert response.status_code == 403
+
+    # Staff cannot update products.
+    response = client.put(
+        f"/products/{product_id}",
+        json={"name": "Staff Updated Product"},
+        headers=staff_headers,
+    )
+    assert response.status_code == 403
+
+    # Staff cannot delete products.
+    response = client.delete(
+        f"/products/{product_id}",
+        headers=staff_headers,
+    )
     assert response.status_code == 403
 
 
-def test_staff_cannot_manage_suppliers(
+def test_staff_can_read_but_cannot_manage_suppliers(
     client,
+    admin_user,
     staff_user,
     auth_headers,
 ):
-    headers = auth_headers(staff_user)
+    admin_headers = auth_headers(admin_user)
+    staff_headers = auth_headers(staff_user)
 
-    response = client.get("/suppliers/", headers=headers)
+    # Admin creates a supplier.
+    created = create_supplier(client, admin_headers)
+    assert created.status_code == 201
+    supplier_id = created.json()["id"]
 
+    # Staff can read suppliers.
+    response = client.get("/suppliers/", headers=staff_headers)
+    assert response.status_code == 200
+
+    response = client.get(
+        f"/suppliers/{supplier_id}",
+        headers=staff_headers,
+    )
+    assert response.status_code == 200
+
+    # Staff cannot create suppliers.
+    response = client.post(
+        "/suppliers/",
+        json=supplier_payload(),
+        headers=staff_headers,
+    )
     assert response.status_code == 403
+
+    # Staff cannot update suppliers.
+    response = client.put(
+        f"/suppliers/{supplier_id}",
+        json={"name": "Staff Updated Supplier"},
+        headers=staff_headers,
+    )
+    assert response.status_code == 403
+
+    # Staff cannot delete suppliers.
+    response = client.delete(
+        f"/suppliers/{supplier_id}",
+        headers=staff_headers,
+    )
+    assert response.status_code == 403
+
 
 
 # PRODUCT CACHE INVALIDATION
