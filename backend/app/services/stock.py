@@ -170,12 +170,17 @@ def create_stock_movement(
 
 
 
+
 def list_stock_movements(
     db: Session,
     skip: int = 0,
     limit: int = 20,
     product_id: int | None = None,
     supplier_id: int | None = None,
+    search: str | None = None,
+    movement_type: str | None = None,
+    date_from=None,
+    date_to=None,
 ):
     return stock_crud.get_stock_movements(
         db=db,
@@ -183,7 +188,12 @@ def list_stock_movements(
         limit=limit,
         product_id=product_id,
         supplier_id=supplier_id,
+        search=search,
+        movement_type=movement_type,
+        date_from=date_from,
+        date_to=date_to,
     )
+
 
 
 

@@ -1,5 +1,5 @@
 
-from sqlalchemy import select
+from sqlalchemy import select, or_
 from sqlalchemy.orm import Session
 
 from backend.app.models.supplier import Supplier
@@ -18,8 +18,23 @@ def create_supplier(db: Session, supplier_data: dict):
         raise
 
 
-def get_all_suppliers(db: Session):
-    return db.scalars(select(Supplier)).all()
+def get_all_suppliers(db: Session, search: str | None = None):
+    statement = select(Supplier)
+
+    if search and search.strip():
+        search_term = f"%{search.strip()}%"
+
+        statement = statement.where(
+            or_(
+                Supplier.name.ilike(search_term),
+                Supplier.email.ilike(search_term),
+                Supplier.phone.ilike(search_term),
+            )
+        )
+
+    statement = statement.order_by(Supplier.name.asc())
+
+    return db.scalars(statement).all()
 
 
 def get_supplier_by_id(db: Session, supplier_id: int):

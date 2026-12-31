@@ -457,3 +457,110 @@ def test_product_creation_invalidates_low_stock_cache(
     ]
 
     assert created.json()["id"] in product_ids
+
+# SUPPLIER SEARCH AND ACCESS TESTS
+
+def create_supplier_with_data(client, headers, **overrides):
+    payload = {
+        "name": "Northstar Electronics",
+        "phone": "9876543210",
+        "email": "northstar@example.com",
+        "address": "Hyderabad",
+    }
+    payload.update(overrides)
+
+    return client.post(
+        "/suppliers/",
+        json=payload,
+        headers=headers,
+    )
+
+
+@pytest.mark.parametrize(
+    "search_term, expected_field",
+    [
+        ("Northstar", "name"),
+        ("northstar@example.com", "email"),
+        ("9876543210", "phone"),
+    ],
+)
+def test_supplier_search_by_name_email_and_phone(
+    client,
+    admin_user,
+    auth_headers,
+    search_term,
+    expected_field,
+):
+    headers = auth_headers(admin_user)
+
+    created = create_supplier_with_data(client, headers)
+    assert created.status_code == 201
+
+    response = client.get(
+        "/suppliers/",
+        params={"search": search_term},
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    assert len(response.json()) == 1
+    assert response.json()[0][expected_field] is not None
+
+
+def test_supplier_search_is_case_insensitive(
+    client,
+    admin_user,
+    auth_headers,
+):
+    headers = auth_headers(admin_user)
+
+    create_supplier_with_data(client, headers)
+
+    response = client.get(
+        "/suppliers/",
+        params={"search": "NORTHSTAR"},
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    assert len(response.json()) == 1
+
+
+def test_supplier_search_returns_empty_list_when_no_match(
+    client,
+    admin_user,
+    auth_headers,
+):
+    headers = auth_headers(admin_user)
+
+    create_supplier_with_data(client, headers)
+
+    response = client.get(
+        "/suppliers/",
+        params={"search": "NoSuchSupplier"},
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_staff_can_search_suppliers(
+    client,
+    admin_user,
+    staff_user,
+    auth_headers,
+):
+    admin_headers = auth_headers(admin_user)
+    staff_headers = auth_headers(staff_user)
+
+    create_supplier_with_data(client, admin_headers)
+
+    response = client.get(
+        "/suppliers/",
+        params={"search": "Northstar"},
+        headers=staff_headers,
+    )
+
+    assert response.status_code == 200
+    assert len(response.json()) == 1

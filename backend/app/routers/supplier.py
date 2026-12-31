@@ -1,7 +1,7 @@
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from backend.app.core.dependencies import require_roles
 from backend.app.db.dependencies import get_db
 from backend.app.schemas.supplier import (
@@ -28,13 +28,20 @@ def create_supplier(data: SupplierCreate, db: Session = Depends(get_db)):
     return supplier_service.create_supplier(db, data)
 
 
+
 @router.get(
     "/",
     response_model=list[SupplierResponse],
     dependencies=[Depends(require_roles("admin", "staff"))]
 )
-def get_suppliers(db: Session = Depends(get_db)):
-    return supplier_service.get_all_suppliers(db)
+def get_suppliers(
+    search: str | None = Query(None, max_length=100),
+    db: Session = Depends(get_db),
+):
+    return supplier_service.get_all_suppliers(
+        db,
+        search=search,
+    )
 
 
 @router.get(
