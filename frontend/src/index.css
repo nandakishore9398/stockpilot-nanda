@@ -321,3 +321,34 @@ td { font-size: 14px; }
 }
 
 
+.loading-state,
+.error-state,
+.empty-state {
+  padding: 24px;
+  margin: 16px 0;
+  text-align: center;
+  border-radius: 8px;
+}
+
+.loading-state {
+  background-color: #f3f4f6;
+  color: #374151;
+}
+
+.error-state {
+  background-color: #fee2e2;
+  color: #991b1b;
+}
+
+.empty-state {
+  background-color: #f9fafb;
+  color: #374151;
+}
+
+.error-state button,
+.empty-state button {
+  margin-top: 12px;
+  padding: 8px 14px;
+  cursor: pointer;
+}
+

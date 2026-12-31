@@ -31,7 +31,7 @@ def create_supplier(data: SupplierCreate, db: Session = Depends(get_db)):
 @router.get(
     "/",
     response_model=list[SupplierResponse],
-    dependencies=[Depends(require_roles("admin"))]
+    dependencies=[Depends(require_roles("admin", "staff"))]
 )
 def get_suppliers(db: Session = Depends(get_db)):
     return supplier_service.get_all_suppliers(db)
@@ -40,7 +40,7 @@ def get_suppliers(db: Session = Depends(get_db)):
 @router.get(
     "/{supplier_id}",
     response_model=SupplierResponse,
-    dependencies=[Depends(require_roles("admin"))]
+    dependencies=[Depends(require_roles("admin", "staff"))]
 )
 def get_supplier(supplier_id: int, db: Session = Depends(get_db)):
     try:

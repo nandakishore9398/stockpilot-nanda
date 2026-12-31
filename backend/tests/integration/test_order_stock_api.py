@@ -247,6 +247,178 @@ def test_staff_cannot_delete_another_users_order(
 
 # STOCK API TESTS
 
+def test_staff_can_delete_own_order(
+    client,
+    db,
+    staff_user,
+    auth_headers,
+):
+    product = create_product(db, quantity=20)
+
+    order_response = create_order_request(
+        client,
+        auth_headers(staff_user),
+        product.id,
+        quantity=2,
+    )
+    assert order_response.status_code == 201
+
+    order_id = order_response.json()["id"]
+
+    response = client.delete(
+        f"/orders/{order_id}",
+        headers=auth_headers(staff_user),
+    )
+
+    assert response.status_code == 204
+    assert db.query(Order).filter(Order.id == order_id).first() is None
+
+    db.refresh(product)
+    assert product.quantity == 20
+
+
+def test_admin_can_delete_another_users_order(
+    client,
+    db,
+    staff_user,
+    admin_user,
+    auth_headers,
+):
+    product = create_product(db, quantity=20)
+
+    order_response = create_order_request(
+        client,
+        auth_headers(staff_user),
+        product.id,
+        quantity=2,
+    )
+    assert order_response.status_code == 201
+
+    order_id = order_response.json()["id"]
+
+    response = client.delete(
+        f"/orders/{order_id}",
+        headers=auth_headers(admin_user),
+    )
+
+    assert response.status_code == 204
+    assert db.query(Order).filter(Order.id == order_id).first() is None
+
+    db.refresh(product)
+    assert product.quantity == 20
+
+
+def test_delete_missing_order_returns_404(
+    client,
+    staff_user,
+    auth_headers,
+):
+    response = client.delete(
+        "/orders/99999",
+        headers=auth_headers(staff_user),
+    )
+
+    assert response.status_code == 404
+
+
+def test_delete_order_records_stock_movement(
+    client,
+    db,
+    staff_user,
+    auth_headers,
+):
+    from backend.app.models.stock_movement import StockMovement
+
+    product = create_product(db, quantity=20)
+
+    order_response = create_order_request(
+        client,
+        auth_headers(staff_user),
+        product.id,
+        quantity=3,
+    )
+    assert order_response.status_code == 201
+
+    order_id = order_response.json()["id"]
+
+    response = client.delete(
+        f"/orders/{order_id}",
+        headers=auth_headers(staff_user),
+    )
+
+    assert response.status_code == 204
+
+    movements = (
+        db.query(StockMovement)
+        .filter(
+            StockMovement.product_id == product.id,
+            StockMovement.reason == (
+                f"Order #{order_id} inventory reconciliation"
+            ),
+        )
+        .all()
+    )
+
+    assert len(movements) == 2
+    assert any(
+        movement.movement_type == "OUT"
+        and movement.quantity_change == -3
+        for movement in movements
+    )
+    assert any(
+        movement.movement_type == "IN"
+        and movement.quantity_change == 3
+        for movement in movements
+    )
+
+
+def test_delete_order_restores_stock_for_multiple_products(
+    client,
+    db,
+    staff_user,
+    auth_headers,
+):
+    product_one = create_product(
+        db,
+        sku="DELETE-1001",
+        quantity=20,
+    )
+    product_two = create_product(
+        db,
+        sku="DELETE-1002",
+        quantity=15,
+    )
+
+    response = client.post(
+        "/orders/",
+        headers=auth_headers(staff_user),
+        json={
+            "customer_name": "Multiple Product Customer",
+            "items": [
+                {"product_id": product_one.id, "quantity": 3},
+                {"product_id": product_two.id, "quantity": 4},
+            ],
+        },
+    )
+
+    assert response.status_code == 201
+
+    order_id = response.json()["id"]
+
+    deleted = client.delete(
+        f"/orders/{order_id}",
+        headers=auth_headers(staff_user),
+    )
+
+    assert deleted.status_code == 204
+
+    db.refresh(product_one)
+    db.refresh(product_two)
+
+    assert product_one.quantity == 20
+    assert product_two.quantity == 15
+
+
 def test_stock_in_success(client, db, staff_user, auth_headers):
     product = create_product(db, quantity=10)
 

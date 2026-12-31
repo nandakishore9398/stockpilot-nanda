@@ -63,7 +63,7 @@ def create_product(
     "/",
     response_model=ProductPaginatedResponse,
     status_code=status.HTTP_200_OK,
-    dependencies=[Depends(require_roles("admin"))]
+    dependencies=[Depends(require_roles("admin", "staff"))]
 )
 def get_all_products(
     search: str | None = Query(default=None),
@@ -103,7 +103,7 @@ def get_cache_stats():
     "/low-stock",
     response_model=ProductPaginatedResponse,
     status_code=status.HTTP_200_OK,
-    dependencies=[Depends(require_roles("admin"))]
+    dependencies=[Depends(require_roles("admin", "staff"))]
 )
 def get_low_stock_report(
     page: int = Query(default=1, ge=1),
@@ -116,13 +116,11 @@ def get_low_stock_report(
         size=size,
     )
 
-
-# 4. Get Product By ID — Admin only, with ETag
 @router.get(
     "/{product_id}",
     response_model=ProductResponse,
     status_code=status.HTTP_200_OK,
-    dependencies=[Depends(require_roles("admin"))]
+    dependencies=[Depends(require_roles("admin", "staff"))]
 )
 def get_product_by_id(
     product_id: int,

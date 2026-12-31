@@ -1,6 +1,6 @@
 
 import { NavLink, useNavigate } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 
 function Navbar() {
   const { user, logout } = useAuth();
@@ -11,6 +11,8 @@ function Navbar() {
     navigate("/login", { replace: true });
   }
 
+  const isAdmin = user?.role === "admin";
+
   return (
     <nav className="navbar">
       <div className="navbar-brand">
@@ -19,15 +21,26 @@ function Navbar() {
 
       <div className="navbar-links">
         <NavLink to="/products">Products</NavLink>
-        <NavLink to="/products/add">Add Product</NavLink>
-        <NavLink to="/suppliers">Suppliers</NavLink>
+
+        {isAdmin && (
+          <>
+            <NavLink to="/products/add">Add Product</NavLink>
+            <NavLink to="/suppliers">Suppliers</NavLink>
+          </>
+        )}
+
+        {!isAdmin && (
+          <NavLink to="/suppliers">Suppliers</NavLink>
+        )}
+
         <NavLink to="/stock">Stock In/Out</NavLink>
+        <NavLink to="/orders">Orders</NavLink>
         <NavLink to="/orders/create">Create Order</NavLink>
         <NavLink to="/dashboard/low-stock">Low Stock</NavLink>
 
         {user && (
           <span className="navbar-user">
-            {user.name}
+            {user.name} ({user.role})
           </span>
         )}
 
@@ -40,3 +53,4 @@ function Navbar() {
 }
 
 export default Navbar;
+
