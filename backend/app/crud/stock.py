@@ -1,15 +1,15 @@
 
-from sqlalchemy import select, update
+from datetime import date, datetime, time, timedelta
+
+from sqlalchemy import select, update, or_
 from sqlalchemy.orm import Session
 
 from backend.app.models.product import Product
 from backend.app.models.stock_movement import StockMovement
+from backend.app.models.supplier import Supplier
 
 
 def get_product_for_update(db: Session, product_id: int):
-    """
-    Retrieve and lock a product row until the transaction completes.
-    """
     statement = (
         select(Product)
         .where(Product.id == product_id)
@@ -23,14 +23,11 @@ def create_stock_movement(
     db: Session,
     movement_data: dict,
 ):
-    """
-    Add a stock movement to the current transaction.
-    Commit is handled by the service layer.
-    """
     movement = StockMovement(**movement_data)
     db.add(movement)
 
     return movement
+
 
 
 def get_stock_movements(
@@ -39,8 +36,19 @@ def get_stock_movements(
     limit: int = 20,
     product_id: int | None = None,
     supplier_id: int | None = None,
+    search: str | None = None,
+    movement_type: str | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
 ):
-    statement = select(StockMovement)
+    statement = (
+        select(StockMovement)
+        .join(Product, StockMovement.product_id == Product.id)
+        .outerjoin(
+            Supplier,
+            StockMovement.supplier_id == Supplier.id,
+        )
+    )
 
     if product_id is not None:
         statement = statement.where(
@@ -50,6 +58,43 @@ def get_stock_movements(
     if supplier_id is not None:
         statement = statement.where(
             StockMovement.supplier_id == supplier_id
+        )
+
+    if movement_type is not None:
+        statement = statement.where(
+            StockMovement.movement_type == movement_type
+        )
+
+    if search and search.strip():
+        search_term = f"%{search.strip()}%"
+
+        statement = statement.where(
+            or_(
+                StockMovement.reason.ilike(search_term),
+                StockMovement.notes.ilike(search_term),
+                Product.name.ilike(search_term),
+                Supplier.name.ilike(search_term),
+            )
+        )
+
+    if date_from is not None:
+        start_datetime = datetime.combine(
+            date_from,
+            time.min,
+        )
+
+        statement = statement.where(
+            StockMovement.created_at >= start_datetime
+        )
+
+    if date_to is not None:
+        end_datetime = datetime.combine(
+            date_to + timedelta(days=1),
+            time.min,
+        )
+
+        statement = statement.where(
+            StockMovement.created_at < end_datetime
         )
 
     statement = (
@@ -63,6 +108,7 @@ def get_stock_movements(
     )
 
     return db.scalars(statement).all()
+
 
 
 def get_stock_movement_by_id(
@@ -81,10 +127,6 @@ def decrease_stock_atomic(
     product_id: int,
     quantity: int,
 ) -> bool:
-    """
-    Atomically decrease stock when sufficient quantity exists.
-    Does not commit.
-    """
     if quantity <= 0:
         raise ValueError("Quantity must be greater than zero")
 
@@ -110,10 +152,6 @@ def increase_stock_atomic(
     product_id: int,
     quantity: int,
 ) -> bool:
-    """
-    Atomically restore stock.
-    Does not commit.
-    """
     if quantity <= 0:
         raise ValueError("Quantity must be greater than zero")
 

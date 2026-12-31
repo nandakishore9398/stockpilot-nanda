@@ -10,6 +10,7 @@ export async function apiRequest(
     body = null,
     headers = {},
     token = null,
+    signal = undefined,
   } = {}
 ) {
   const requestHeaders = {
@@ -33,6 +34,7 @@ export async function apiRequest(
         : body
           ? JSON.stringify(body)
           : undefined,
+    signal,
   });
 
   const contentType = response.headers.get("content-type");
@@ -127,10 +129,21 @@ export async function deleteProduct(id, token) {
   });
 }
 
-// GET: Suppliers for product form dropdown
-export async function getSuppliers(token) {
-  return apiRequest("/suppliers/", {
+// GET: Suppliers with optional search
+export async function getSuppliers(token, params = {}) {
+  const query = new URLSearchParams();
+
+  if (params.search?.trim()) {
+    query.append("search", params.search.trim());
+  }
+
+  const endpoint = query.toString()
+    ? `/suppliers/?${query.toString()}`
+    : "/suppliers/";
+
+  return apiRequest(endpoint, {
     token,
+    signal: params.signal,
   });
 }
 
@@ -189,7 +202,7 @@ export async function createStockAdjustment(stockData, token) {
   });
 }
 
-// GET: Stock Movement History
+// GET: Stock Movement History with search and filters
 export async function getStockMovements(params = {}, token) {
   const query = new URLSearchParams();
 
@@ -204,8 +217,25 @@ export async function getStockMovements(params = {}, token) {
     query.append("supplier_id", params.supplier_id);
   }
 
+  if (params.search?.trim()) {
+    query.append("search", params.search.trim());
+  }
+
+  if (params.movement_type) {
+    query.append("movement_type", params.movement_type);
+  }
+
+  if (params.date_from) {
+    query.append("date_from", params.date_from);
+  }
+
+  if (params.date_to) {
+    query.append("date_to", params.date_to);
+  }
+
   return apiRequest(`/stock-movements?${query.toString()}`, {
     token,
+    signal: params.signal,
   });
 }
 
@@ -261,4 +291,3 @@ export async function deleteOrder(orderId, token) {
     token,
   });
 }
-

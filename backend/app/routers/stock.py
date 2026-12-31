@@ -7,7 +7,7 @@ from fastapi import (
     status,
 )
 from sqlalchemy.orm import Session
-
+from datetime import date
 from backend.app.core.dependencies import require_roles
 from backend.app.db.dependencies import get_db
 
@@ -141,6 +141,7 @@ def create_stock_movement(
 # Supports pagination and optional filters
 # ==================================================
 
+
 @router.get(
     "/stock-movements",
     response_model=list[StockMovementResponse],
@@ -149,18 +150,36 @@ def create_stock_movement(
 def list_stock_movements(
     skip: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
+    search: str | None = Query(None, max_length=100),
+    movement_type: str | None = Query(
+        None,
+        pattern="^(IN|OUT|ADJUSTMENT)$",
+    ),
     product_id: int | None = Query(None, gt=0),
     supplier_id: int | None = Query(None, gt=0),
+    date_from: date | None = Query(None),
+    date_to: date | None = Query(None),
     db: Session = Depends(get_db),
     current_user=Depends(require_roles("admin", "staff")),
 ):
+    if date_from and date_to and date_from > date_to:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="date_from cannot be later than date_to",
+        )
+
     return stock_service.list_stock_movements(
         db=db,
         skip=skip,
         limit=limit,
+        search=search,
+        movement_type=movement_type,
         product_id=product_id,
         supplier_id=supplier_id,
+        date_from=date_from,
+        date_to=date_to,
     )
+
 
 
 # ==================================================

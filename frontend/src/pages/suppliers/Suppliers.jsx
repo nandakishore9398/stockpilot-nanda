@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useAuth } from "../../context/useAuth";
 import {
@@ -28,37 +28,72 @@ function Suppliers() {
   const [form, setForm] = useState(initialForm);
 
   const [editingId, setEditingId] = useState(null);
+  const [search, setSearch] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  const fetchSuppliers = useCallback(async () => {
-    try {
-      const data = await getSuppliers(token);
-      setSuppliers(data);
-    } catch (err) {
-      setError(err.message || "Failed to load suppliers.");
-    } finally {
-      setLoading(false);
-    }
-  }, [token]);
+  // Fetch suppliers with optional search and cancellation
+  const fetchSuppliers = useCallback(
+    async (searchTerm = "", signal) => {
+      try {
+        setLoading(true);
+        setError("");
 
-  useEffect(() => {
-    if (!token) return;
+        const data = await getSuppliers(token, {
+          search: searchTerm,
+          signal,
+        });
 
-    let cancelled = false;
-
-    Promise.resolve().then(() => {
-      if (!cancelled) {
-        fetchSuppliers();
+        if (!signal?.aborted) {
+          setSuppliers(data);
+        }
+      } catch (err) {
+        if (err.name !== "AbortError" && !signal?.aborted) {
+          setError(err.message || "Failed to load suppliers.");
+        }
+      } finally {
+        if (!signal?.aborted) {
+          setLoading(false);
+        }
       }
-    });
+    },
+    [token]
+  );
 
-    return () => {
-      cancelled = true;
-    };
-  }, [token, fetchSuppliers]);
+  // Debounced search with request cancellation
+  useEffect(() => {
+  if (!token) return;
+
+  const controller = new AbortController();
+
+  const timeoutId = setTimeout(() => {
+    fetchSuppliers(search.trim(), controller.signal);
+  }, 300);
+
+  return () => {
+    clearTimeout(timeoutId);
+    controller.abort();
+  };
+  }, [token, search, refreshKey, fetchSuppliers]);
+
+  // Prepare supplier display data
+  const supplierCards = useMemo(() => {
+    return suppliers.map((supplier) => ({
+      ...supplier,
+      displayEmail: supplier.email || "Not provided",
+      displayPhone: supplier.phone || "Not provided",
+      displayAddress: supplier.address || "Not provided",
+    }));
+  }, [suppliers]);
+
+  function handleSearchChange(event) {
+    setSearch(event.target.value);
+    setLoading(true);
+    setError("");
+  }
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -118,7 +153,7 @@ function Suppliers() {
       setForm(initialForm);
       setEditingId(null);
 
-      await fetchSuppliers();
+      setRefreshKey((current) => current + 1);
     } catch (err) {
       setError(err.message || "Failed to save supplier.");
     } finally {
@@ -231,24 +266,40 @@ function Suppliers() {
 
       <h2>Supplier List</h2>
 
+      <div className="supplier-search">
+        <label htmlFor="supplier-search">Search Suppliers</label>
+
+        <input
+          id="supplier-search"
+          type="search"
+          placeholder="Search suppliers..."
+          value={search}
+          onChange={handleSearchChange}
+        />
+      </div>
+
       {loading && <LoadingState message="Loading suppliers..." />}
 
-      {!loading && !error && suppliers.length === 0 && (
+      {!loading && !error && supplierCards.length === 0 && (
         <EmptyState
           title="No suppliers found"
-          message="There are currently no suppliers registered."
+          message={
+            search
+              ? "No suppliers match your search."
+              : "There are currently no suppliers registered."
+          }
         />
       )}
 
-      {!loading && suppliers.length > 0 && (
+      {!loading && supplierCards.length > 0 && (
         <div className="products-grid">
-          {suppliers.map((supplier) => (
+          {supplierCards.map((supplier) => (
             <div className="product-card" key={supplier.id}>
               <h3>{supplier.name}</h3>
 
-              <p>Email: {supplier.email || "Not provided"}</p>
-              <p>Phone: {supplier.phone || "Not provided"}</p>
-              <p>Address: {supplier.address || "Not provided"}</p>
+              <p>Email: {supplier.displayEmail}</p>
+              <p>Phone: {supplier.displayPhone}</p>
+              <p>Address: {supplier.displayAddress}</p>
 
               {isAdmin && (
                 <>

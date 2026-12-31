@@ -1,8 +1,8 @@
 
-import { useEffect, useState } from "react";
-// import { useNavigate } from "react-router-dom";
-import { useAuth } from "../../context/useAuth";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
+
+import { useAuth } from "../../context/useAuth";
 import {
   getOrders,
   deleteOrder,
@@ -13,7 +13,7 @@ import ErrorMessage from "../../components/ErrorMessage";
 import EmptyState from "../../components/EmptyState";
 
 function OrdersList() {
-    const location = useLocation();
+  const location = useLocation();
   const { token } = useAuth();
   const navigate = useNavigate();
 
@@ -21,37 +21,49 @@ function OrdersList() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
-  const [successMessage, setSuccessMessage] = useState("");
+  const [successMessage, setSuccessMessage] = useState(
+    () => location.state?.successMessage || ""
+  );
   const [deletingId, setDeletingId] = useState(null);
 
-  async function fetchOrders() {
+  const fetchOrders = useCallback(async () => {
     try {
-      setLoading(true);
-      setError("");
-
       const data = await getOrders(token);
       setOrders(data);
+      setError("");
     } catch (err) {
       setError(err.message || "Failed to load orders.");
     } finally {
       setLoading(false);
     }
-  }
-
-  useEffect(() => {
-  if (location.state?.successMessage) {
-    setSuccessMessage(location.state.successMessage);
-
-    navigate(location.pathname, {
-      replace: true,
-      state: null,
-    });
-  }
-}, [location, navigate]);
-
-  useEffect(() => {
-    fetchOrders();
   }, [token]);
+
+  // Clear navigation state after capturing its success message.
+  useEffect(() => {
+    if (location.state?.successMessage) {
+      navigate(location.pathname, {
+        replace: true,
+        state: null,
+      });
+    }
+  }, [location.pathname, location.state, navigate]);
+
+// Initial order loading
+useEffect(() => {
+  if (!token) return;
+
+  const timeoutId = setTimeout(() => {
+    fetchOrders();
+  }, 0);
+
+  return () => clearTimeout(timeoutId);
+}, [token, fetchOrders]);
+
+  async function handleRefresh() {
+    setLoading(true);
+    setError("");
+    await fetchOrders();
+  }
 
   function handleEdit(orderId) {
     navigate(`/orders/edit/${orderId}`);
@@ -104,7 +116,8 @@ function OrdersList() {
     return (
       <div>
         <ErrorMessage message={error} />
-        <button type="button" onClick={fetchOrders}>
+
+        <button type="button" onClick={handleRefresh}>
           Retry
         </button>
       </div>
@@ -119,7 +132,7 @@ function OrdersList() {
           <p>View and manage all accessible orders.</p>
         </div>
 
-        <button type="button" onClick={fetchOrders}>
+        <button type="button" onClick={handleRefresh}>
           Refresh Orders
         </button>
       </div>
